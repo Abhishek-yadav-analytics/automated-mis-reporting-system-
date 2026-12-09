@@ -1,0 +1,38 @@
+name: MIS project validation and SQL checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  validate-and-query:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mis_reporting
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mis_reporting"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare source CSV
+        run: gunzip -c data/daily_department_performance.csv.gz > data/daily_department_performance.csv
+      - name: Install dependencies
+        run: pip install pandas
+      - name: Validate dataset
+        run: python python/validate_dataset.py
+      - name: Load PostgreSQL data and run reports
+        env:
+          PGPASSWORD: postgres
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          psql -h localhost -U postgres -d mis_reporting -v ON_ERROR_STOP=1 -f sql/mis_reporting_queries.sql
+          psql -h localhost -U postgres -d mis_reporting -v ON_ERROR_STOP=1 -c "\\copy daily_department_performance FROM 'data/daily_department_performance.csv' WITH (FORMAT csv, HEADER true)"
+          psql -h localhost -U postgres -d mis_reporting -v ON_ERROR_STOP=1 -c "SELECT COUNT(*) AS imported_rows FROM daily_department_performance;"
+          psql -h localhost -U postgres -d mis_reporting -v ON_ERROR_STOP=1 -c "SELECT department, ROUND(100.0*SUM(tasks_completed)/NULLIF(SUM(tasks_target),0),2) AS achievement_pct FROM daily_department_performance GROUP BY department ORDER BY department;"
