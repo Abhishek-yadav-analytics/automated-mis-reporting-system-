@@ -26,11 +26,13 @@ jobs:
       - name: Generate synthetic source data
         run: python python/generate_dataset.py
       - name: Install dependencies
-        run: pip install pandas
+        run: pip install pandas openpyxl
       - name: Validate dataset
         run: |
           mkdir -p reports
           python python/validate_dataset.py | tee reports/data_validation_output.txt
+      - name: Build Excel MIS workbook
+        run: python python/build_workbook.py
       - name: Load PostgreSQL data and run reports
         env:
           PGPASSWORD: postgres
@@ -48,3 +50,4 @@ jobs:
             data/daily_department_performance.csv
             reports/data_validation_output.txt
             reports/sql_query_output.txt
+            excel/Automated_MIS_Reporting_Workbook.xlsx
