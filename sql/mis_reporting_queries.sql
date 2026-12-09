@@ -1,14 +1,5 @@
--- Automated MIS Reporting System | PostgreSQL
-CREATE TABLE IF NOT EXISTS daily_department_performance (
- report_date DATE NOT NULL, department VARCHAR(60) NOT NULL,
- tasks_target INTEGER NOT NULL CHECK(tasks_target>=0),
- tasks_completed INTEGER NOT NULL CHECK(tasks_completed>=0),
- pending_tasks INTEGER NOT NULL CHECK(pending_tasks>=0),
- sla_target_pct NUMERIC(6,4) NOT NULL, sla_achieved_pct NUMERIC(6,4) NOT NULL,
- errors_reported INTEGER NOT NULL CHECK(errors_reported>=0),
- PRIMARY KEY(report_date,department)
-);
--- Import with psql: \copy daily_department_performance FROM 'data/daily_department_performance.csv' WITH(FORMAT csv,HEADER true);
+-- Automated MIS Reporting System | PostgreSQL reporting queries
+-- Run after loading data using sql/schema.sql.
 -- Overall KPI scorecard
 SELECT COUNT(*) reporting_records, COUNT(DISTINCT department) departments,
  SUM(tasks_target) total_tasks_target, SUM(tasks_completed) total_tasks_completed,
