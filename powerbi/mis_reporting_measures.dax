@@ -1,0 +1,15 @@
+-- Table: daily_department_performance
+Total Reporting Records = COUNTROWS(daily_department_performance)
+Departments = DISTINCTCOUNT(daily_department_performance[department])
+Total Tasks Target = SUM(daily_department_performance[tasks_target])
+Total Tasks Completed = SUM(daily_department_performance[tasks_completed])
+Pending Tasks = SUM(daily_department_performance[pending_tasks])
+Total Errors = SUM(daily_department_performance[errors_reported])
+Achievement % = DIVIDE([Total Tasks Completed],[Total Tasks Target],0)
+Average SLA % = AVERAGE(daily_department_performance[sla_achieved_pct])
+Exception Records =
+CALCULATE(COUNTROWS(daily_department_performance),
+ FILTER(daily_department_performance,
+ DIVIDE(daily_department_performance[tasks_completed],daily_department_performance[tasks_target],0)<0.90
+ || daily_department_performance[sla_achieved_pct]<daily_department_performance[sla_target_pct]
+ || daily_department_performance[errors_reported]>=5))
