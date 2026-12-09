@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   validate-and-query:
     runs-on: ubuntu-latest
@@ -26,13 +28,23 @@ jobs:
       - name: Install dependencies
         run: pip install pandas
       - name: Validate dataset
-        run: python python/validate_dataset.py
+        run: |
+          mkdir -p reports
+          python python/validate_dataset.py | tee reports/data_validation_output.txt
       - name: Load PostgreSQL data and run reports
         env:
           PGPASSWORD: postgres
         run: |
           sudo apt-get update && sudo apt-get install -y postgresql-client
-          psql -h localhost -U postgres -d mis_reporting -v ON_ERROR_STOP=1 -f sql/mis_reporting_queries.sql
+          psql -h localhost -U postgres -d mis_reporting -v ON_ERROR_STOP=1 -f sql/schema.sql
           psql -h localhost -U postgres -d mis_reporting -v ON_ERROR_STOP=1 -c "\\copy daily_department_performance FROM 'data/daily_department_performance.csv' WITH (FORMAT csv, HEADER true)"
           psql -h localhost -U postgres -d mis_reporting -v ON_ERROR_STOP=1 -c "SELECT COUNT(*) AS imported_rows FROM daily_department_performance;"
-          psql -h localhost -U postgres -d mis_reporting -v ON_ERROR_STOP=1 -c "SELECT department, ROUND(100.0*SUM(tasks_completed)/NULLIF(SUM(tasks_target),0),2) AS achievement_pct FROM daily_department_performance GROUP BY department ORDER BY department;"
+          psql -h localhost -U postgres -d mis_reporting -v ON_ERROR_STOP=1 -f sql/mis_reporting_queries.sql | tee reports/sql_query_output.txt
+      - name: Upload generated dataset and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: mis-validation-and-sql-reports
+          path: |
+            data/daily_department_performance.csv
+            reports/data_validation_output.txt
+            reports/sql_query_output.txt
